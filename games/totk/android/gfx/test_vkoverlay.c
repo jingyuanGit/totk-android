@@ -109,6 +109,7 @@ static void size_policy_tests(void) {
 static void guest_display_policy_tests(void) {
     static const struct { uint32_t gw, gh, ww, wh; vk_present_rect fit, shown; } cases[] = {
         {1920,1080, 2400,1504, {240,212,1920,1080}, {0,77,2400,1350}},   /* 16:10 tablet (Astra) */
+        {1920,1080, 2520,1680, {300,300,1920,1080}, {0,131,2520,1418}},   /* 3:2 tablet (OPPO Pad Mini) */
         {1920,1080, 1920,1080, {0,0,1920,1080},     {0,0,1920,1080}},    /* Odin: unchanged */
         {1920,1080, 1920,1200, {0,60,1920,1080},    {0,60,1920,1080}},   /* fit touches width: unchanged */
         {1920,1080, 1280,800,  {0,40,1280,720},     {0,40,1280,720}},    /* smaller panel: unchanged */

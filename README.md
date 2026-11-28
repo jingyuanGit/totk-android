@@ -153,6 +153,7 @@ Snapdragon counterpart); the *Recommended for this device* badge marks it:
 | Chips | Class | Tested on | Default preset |
 |---|---|---|---|
 | CQ8725S, SM8750 | Snapdragon 8 Elite (Adreno 830) | AYN Odin 3 | **60 fps** |
+| SM8845P, SM8845 | Snapdragon 8 Gen 5 (Adreno 829) | OPPO Pad Mini (community test) | **Balanced** |
 | QCS8550, QCM8550, SM8550 | Snapdragon 8 Gen 2 (Adreno 740) | AYN Thor | **Balanced** |
 | CQ7790S, CQ7790M, SM7750 | Snapdragon 7 Gen 4 (Adreno 722) | Retroid Pocket Duo | **Light** |
 | anything else | untested | — | **Light**, without the badge |
@@ -182,6 +183,9 @@ Smoothest on 120 Hz displays; on 60 Hz it is uneven. The app cannot override you
 60 fps doubles the work for the processor and GPU, and busy areas may drop below it. 40 and 60 fps turn frame generation off.
 
 Options: 30 fps, 40 fps, 60 fps · Default: **60 fps** on Odin 3, **30 fps** on Thor, Duo and Other.
+
+On the OPPO Pad Mini (Snapdragon 8 Gen 5) the app also asks the panel for a mode the frame rate divides: 60 Hz
+at 30 fps and 120 Hz at 60 fps, so its 60–144 Hz screen no longer spaces frames unevenly.
 
 <img src="docs/images/set-frame-rate.webp" width="640" alt="Frame rate">
 
@@ -431,7 +435,7 @@ install). You can prepare it later in **Game data → Second-screen art**, even 
 
 - Game version **1.4.3** only, from the two setup routes above. No DLC, online features or amiibo.
 - Adreno GPUs only.
-- Devices other than the three tested ones start on the Light preset and are untested.
+- Devices outside the profile table above start on the Light preset and are untested.
 - Shaders the shared list does not name yet are translated while playing, which can cause a short stutter the first
   time a new place is seen.
 - Frame generation and the native HUD are experimental; frame generation is limited by the GPU headroom in heavy

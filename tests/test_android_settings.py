@@ -475,30 +475,50 @@ class SettingsTests(unittest.TestCase):
 
     def test_soc_profiles(self):
         # Exact SOC_MODEL tokens: each Dragonwing part shares its Snapdragon counterpart's device-tested profile.
-        elite, gen2, gen4 = ('60fps', 'true', 'Snapdragon 8 Elite class'), ('balanced', 'true', 'Snapdragon 8 Gen 2 class'), \
-            ('light', 'true', 'Snapdragon 7 Gen 4 class')
-        self.assertEqual(self.profile('CQ8725S', 'SM8750', 'QCS8550', 'QCM8550', 'SM8550', 'CQ7790S', 'CQ7790M', 'SM7750'),
-                         [elite, elite, gen2, gen2, gen2, gen4, gen4, gen4])
+        elite, gen5, gen2, gen4 = ('60fps', 'true', 'Snapdragon 8 Elite class'), ('balanced', 'true', 'Snapdragon 8 Gen 5 class'), \
+            ('balanced', 'true', 'Snapdragon 8 Gen 2 class'), ('light', 'true', 'Snapdragon 7 Gen 4 class')
+        self.assertEqual(self.profile('CQ8725S', 'SM8750', 'SM8845P', 'SM8845', 'QCS8550', 'QCM8550', 'SM8550', 'CQ7790S', 'CQ7790M', 'SM7750'),
+                         [elite, elite, gen5, gen5, gen2, gen2, gen2, gen4, gen4, gen4])
         # case, blanks and a suffix after '-' or a space are tolerated
-        self.assertEqual(self.profile('qcs8550', '  SM8750-AB', 'CQ7790S v2'), [gen2, elite, gen4])
+        self.assertEqual(self.profile('qcs8550', '  SM8750-AB', 'CQ7790S v2', 'sm8845p-AB'), [gen2, elite, gen4, gen5])
         # everything else is untested: Light without the badge, SM8650 included; never a substring match
         untested = ('light', 'false', 'null')
         self.assertEqual(self.profile('SM8650', 'SM8725', 'XSM8550', 'SM85500', 'CQ8725', 'QCS8550A', 'Tensor G3', 'unknown', '-'),
                          [untested] * 9)
 
+    def test_eight_gen_five_pairs_the_display_refresh(self):
+        # The tested 8 Gen 5 panel (OPPO Pad Mini, 60-144 Hz): 144 Hz divides neither 30 nor 60 fps evenly.
+        for soc in ('SM8845P', 'SM8845', 'sm8845p-AB'):
+            with self.subTest(soc=soc):
+                self.assertIn('TOTK_FRAME_RATE_HINT=1', self.env(soc=soc, frame_rate='30'))
+                self.assertIn('TOTK_FRAME_RATE_HINT_HZ=60', self.env(soc=soc, frame_rate='30'))
+                self.assertIn('TOTK_FRAME_RATE_HINT_HZ=120', self.env(soc=soc, frame_rate='60'))
+                self.assertIn('TOTK_FRAME_RATE_HINT_HZ=120', self.env(soc=soc, frame_rate='40'))
+                self.assertIn('TOTK_FRAME_RATE_HINT_HZ=max', self.env(soc=soc, frame_rate='unlimited'))
+                self.assertFalse(any(l.startswith('TOTK_FRAME_RATE_HINT') for l in self.env(soc=soc, frame_gen='on')))
+        first = self.run_probe('envfirst SM8845P en-GB')[0].replace('|', '\n')
+        self.assertIn('TOTK_FRAME_RATE_HINT=1\nTOTK_FRAME_RATE_HINT_HZ=60\n', first)
+        for soc in ('QCS8550', 'QCM8550', 'SM8550', 'CQ8725S', 'SM8750', 'CQ7790S', 'SM8650', 'unknown'):
+            with self.subTest(other=soc):
+                for rate in ('30', '60'):
+                    self.assertFalse(any(l.startswith('TOTK_FRAME_RATE_HINT')
+                                         for l in self.env(soc=soc, frame_rate=rate, gpu_feed='off')))
+
     def test_first_run_uses_profile_and_chip_gpu_feed_default(self):
-        odin, thor, duo, unknown, none = map(self.values, self.run_probe(
-            'first CQ8725S', 'first QCS8550', 'first CQ7790S', 'first SM8650', 'first'))
+        odin, pad, thor, duo, unknown, none = map(self.values, self.run_probe(
+            'first CQ8725S', 'first SM8845P', 'first QCS8550', 'first CQ7790S', 'first SM8650', 'first'))
         experiments_off = {'frame_gen': 'off', 'upscaler': 'off', 'native_hud': 'off'}
-        for values in (odin, thor, duo, unknown, none):
+        for values in (odin, pad, thor, duo, unknown, none):
             self.assertEqual({k: values[k] for k in experiments_off}, experiments_off)
-        self.assertEqual(self.run_probe(*('preset ' + ' '.join(f'{k}={v}' for k, v in v.items()) for v in (odin, thor, duo, unknown, none))),
-                         ['60fps', 'balanced', 'light', 'light', 'light'])
+        self.assertEqual(self.run_probe(*('preset ' + ' '.join(f'{k}={v}' for k, v in v.items()) for v in (odin, pad, thor, duo, unknown, none))),
+                         ['60fps', 'balanced', 'balanced', 'light', 'light', 'light'])
+        # the OPPO Pad Mini profile: the game's own 30 fps at 720p, no GPU feed, no experimental options
+        self.assertEqual((pad['frame_rate'], pad['render_res'], pad['gpu_feed'], pad['shadows']), ('30', 'game', 'off', 'high'))
         # the approved Duo profile: 540p scene, full shadows (no TOTK_SHADOW_RES), balanced latency
         self.assertEqual((duo['render_res'], duo['shadows'], duo['latency']), ('960x540', 'high', 'balanced'))
         # the device-tested Odin profile: FPS60 with hardware GPU time and the GPU feed pair
         self.assertEqual(odin['gpu_feed'], 'on')
-        self.assertTrue(all(v['gpu_feed'] == 'off' for v in (thor, duo, unknown, none)))
+        self.assertTrue(all(v['gpu_feed'] == 'off' for v in (pad, thor, duo, unknown, none)))
         sixty = self.env(soc='CQ8725S', **{k: odin[k] for k in ('frame_rate', 'frame_gen', 'render_res', 'latency', 'gpu_feed', 'upscaler', 'aa', 'shadows')})
         self.assertEqual(sixty[:6], ['TOTK_FPS60=1', 'TOTK_GPU_TIME=hardware', 'TOTK_FPS60_HYSTERESIS=1', 'TOTK_FRAME_LAG=1', *GPU_FEED])
         self.assertFalse(any(l.startswith(('TOTK_FRAMEGEN', 'TOTK_SHADOW_RES', 'TOTK_RENDER_RES')) for l in sixty))
@@ -538,7 +558,8 @@ class SettingsTests(unittest.TestCase):
         picture = self.values(self.run_probe('defaults picture QCS8550 upscaler=sgsr sharpness_sgsr=80 shadows=low render_res=960x540')[0])
         self.assertEqual((picture['upscaler'], picture['sharpness_sgsr'], picture['shadows'], picture['render_res']),
                          ('off', '50', 'high', '960x540'))
-        for soc, default in (('CQ8725S', 'on'), ('SM8750', 'on'), ('QCS8550', 'off'), ('QCM8550', 'off'),
+        for soc, default in (('CQ8725S', 'on'), ('SM8750', 'on'), ('SM8845P', 'off'), ('SM8845', 'off'),
+                             ('QCS8550', 'off'), ('QCM8550', 'off'),
                              ('SM8550', 'off'), ('CQ7790S', 'off'), ('CQ7790M', 'off'), ('SM7750', 'off'),
                              ('SM8650', 'off'), ('unknown', 'off')):
             with self.subTest(soc=soc):

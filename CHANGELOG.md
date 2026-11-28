@@ -5,6 +5,12 @@ the game version it runs is shown separately. versionCode = major × 10000 + min
 
 ## Unreleased
 
+### Menu
+- Recognise the OPPO Pad Mini's `SM8845P` (Adreno 829) as Snapdragon 8 Gen 5 class and default it to Balanced;
+  `SM8845` shares the profile. Cover the 2520x1680 3:2 panel in the guest-presentation destination test.
+- On that chip class, 30 and 60 fps also request the panel mode the frame rate divides (`TOTK_FRAME_RATE_HINT`
+  60 Hz / 120 Hz) instead of leaving a 144 Hz panel to space frames unevenly. Other chips keep the opt-in hint.
+
 ### Developer tools
 - Fix the pre-existing thermal-step veneer on the real 1.4.3 Android rewrite: its mutable floor
   is about 25 MiB past native text, outside an LDR-literal's reach. Use ADRP+LDR and a flag-free

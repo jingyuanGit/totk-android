@@ -74,12 +74,16 @@ final class Settings {
 
     private final Map<String, String> values = new LinkedHashMap<>();
     private final boolean fps60Hysteresis;
+    /** Snapdragon 8 Gen 5 (Adreno 829): the tested OPPO Pad Mini panel runs 60-144 Hz, so 144 Hz divides neither
+     * 30 nor 60 fps evenly. Pair the panel's mode with the frame rate; other chips keep the runtime's opt-in. */
+    private final boolean displayRefreshPairing;
 
     /** Stored values (any map: SharedPreferences.getAll()); unknown keys and invalid values fall back to the defaults. */
     Settings(Map<String, ?> stored, String soc) {
         // Internal 60 fps profile policy, using the same chip class as gpu_feed. Recomputed for old stores too:
         // no preference key or menu option to migrate, and an explicit totk.env value still wins.
         fps60Hysteresis = "Snapdragon 8 Elite class".equals(socClass(soc));
+        displayRefreshPairing = "Snapdragon 8 Gen 5 class".equals(socClass(soc));
         for (Option option : OPTIONS) {
             Object value = stored == null ? null : stored.get(option.key);
             values.put(option.key, value instanceof String && option.valid((String) value) ? (String) value : option.fallback);
@@ -168,6 +172,7 @@ final class Settings {
     static String socClass(String soc) {
         switch (socToken(soc)) {
             case "CQ8725S": case "SM8750": return "Snapdragon 8 Elite class";                 // Adreno 830 (AYN Odin 3)
+            case "SM8845P": case "SM8845": return "Snapdragon 8 Gen 5 class";                  // Adreno 829 (OPPO Pad Mini)
             case "QCS8550": case "QCM8550": case "SM8550": return "Snapdragon 8 Gen 2 class";  // Adreno 740 (AYN Thor)
             case "CQ7790S": case "CQ7790M": case "SM7750": return "Snapdragon 7 Gen 4 class";  // Adreno 722 (Retroid Pocket Duo)
             default: return null;
@@ -179,6 +184,7 @@ final class Settings {
     static String profile(String soc) {
         switch (socToken(soc)) {
             case "CQ8725S": case "SM8750": return "60fps";
+            case "SM8845P": case "SM8845": return "balanced";   // two-slice Adreno 829: the game's own 30 fps at 720p
             case "QCS8550": case "QCM8550": case "SM8550": return "balanced";
             default: return "light";   // the Eliza family (CQ7790S/M, SM7750) and every untested chip
         }
@@ -231,6 +237,12 @@ final class Settings {
                         "TOTK_REALTIME=1", "TOTK_FRAME_LAG=0", "TOTK_FPS_AUTO=0", "TOTK_PACE=0", "TOTK_PRESENT_SLOTS=0",
                         "TOTK_ACQUIRE_SLACK=0", "TOTK_ACQUIRE_CLOCK=0", "TOTK_FRAME_RATE_HINT=1", "TOTK_FRAME_RATE_HINT_HZ=max"})
                     line(out, setting);
+            }
+            // 8 Gen 5 panels: request a mode the frame rate divides exactly (30 -> 60 Hz, 60 -> 120 Hz). The 40 fps
+            // block above already asks for 120 Hz, and "unlimited" keeps its max-rate request.
+            if (!forty && !unlimited && displayRefreshPairing) {
+                line(out, "TOTK_FRAME_RATE_HINT=1");
+                line(out, "TOTK_FRAME_RATE_HINT_HZ=" + (sixty ? "120" : "60"));
             }
             // The device-tested 60 fps profile reports hardware GPU time (the FPS60 default, latency, overstates it).
             if (sixty) line(out, "TOTK_GPU_TIME=hardware");

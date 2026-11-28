@@ -78,6 +78,7 @@ profile of its Snapdragon counterpart:
 | Chips | Class | Tested on | Profile |
 |---|---|---|---|
 | CQ8725S, SM8750 | Snapdragon 8 Elite (Adreno 830) | AYN Odin 3 | 60 fps at the game's resolution, hardware GPU timing |
+| SM8845P, SM8845 | Snapdragon 8 Gen 5 (Adreno 829) | OPPO Pad Mini (community test) | Balanced: 30 fps at the game's resolution |
 | QCS8550, QCM8550, SM8550 | Snapdragon 8 Gen 2 (Adreno 740) | AYN Thor | Balanced: 30 fps at the game's resolution |
 | CQ7790S, CQ7790M, SM7750 | Snapdragon 7 Gen 4 (Adreno 722) | Retroid Pocket Duo | Light: 30 fps, 3D scene at 960 × 540, full shadows |
 | anything else | untested | — | Light, without the *Recommended* badge |
