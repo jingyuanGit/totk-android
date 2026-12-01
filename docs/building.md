@@ -19,6 +19,9 @@ python3 games/totk/android/build_release.py --ndk <Android NDK r28> --turnip <Tu
   variable named by `--key-pass-env`, never on the command line. Every later release must be signed with the same key,
   or Android refuses the update. Release APKs of this project are signed with one release key (certificate SHA-256
   `a9e7a2a9fad6fdaede18c45a458e4555c0904658c9d7f4b74a73d9c83b67e2bf`).
+- **This fork's local key**: `games/totk/android/keys/totk-local.p12`, with the password, certificate fingerprint and
+  build/update commands in [its README](../games/totk/android/keys/README.md). Every build installed over the current
+  app must be signed with it; the versionCode must only ever grow (`10004` is on the tablet now).
 - **Turnip**: the only prebuilt binary in the APK besides the open fonts. Its reproducible recipe (Mesa at a pinned
   commit plus the patches in this repository) is [games/totk/android/turnip/](../games/totk/android/turnip/README.md);
   the build accepts only the pinned driver (sha256 `9b87afeb3d8d30c6a0ad5aab3e0703bc1500e0321e9f17a922106fa556389ec6`).
