@@ -2593,6 +2593,17 @@ either one holds it, so a key that lifts while the axis still reads the trigger 
 an earlier travel point) cannot release it either. `TOTK_INPUT_LOG=1` in `totk.env` logs each change with the levels
 behind it, for example `[totk-input] trigger ZR up (axis 0.21, key 0)`.
 
+**Rumble** is the game's own HD rumble: each side's low and high amplitudes become one strength
+(`runtime/rumble_mix.h`, `sqrt(low² + high²) × TOTK_RUMBLE_GAIN`, 0-255) about 100 times a second, played by
+`GameFeedback.java` on the first controller whose Android input device has vibrators - left and right as separate
+motors, one motor takes the stronger side - otherwise on the device's vibrator, and with neither the game is given no
+vibration device at all (`runtime/feedback_android.c`). Android only creates a vibrator for an input device whose HID
+descriptor exposes force feedback: a GameSir G8+ has it in DS4 mode (blue Home light; `dumpsys input` lists `VIBRATOR`
+and a `Vibrator Input Mapper`, `getevent -lp` lists `FF_RUMBLE`) and not in Android mode (yellow), where its motors stay
+unreachable. The handles are handed to the game when it starts (`runtime/hid_feedback.c`), so changing the controller
+or its mode needs a game restart. `adb logcat -s TotkFeedback` names the source once the game starts,
+`rumble: Wireless Controller (2 motors)` or `rumble: this device`, and prints nothing when no motor exists.
+
 **− then R** (within 150 ms) cycles the performance overlay off → FPS → full → off for the running session,
 at the configured corner, even when it started off; neither button reaches the game. − is held back for up to
 150 ms to tell the two apart: a lone − reaches the game that much later (a tap released sooner is replayed with its

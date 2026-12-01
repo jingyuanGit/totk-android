@@ -473,6 +473,13 @@ and holding **M** turns it off. Otherwise an analog trigger only lets go once it
 travel, so a finger resting part-way keeps the button down. `TOTK_INPUT_LOG=1` in `totk.env` writes every ZL/ZR
 change, with the trigger's axis level and key state behind it, to `totk.log`.
 
+**A controller does not rumble.** The game's rumble plays on the first controller whose Android input device has
+motors, otherwise on the device's own vibration motor. Android only offers a controller's motors when its HID
+descriptor exposes force feedback: a GameSir G8+ does so **only in DS4 mode** (blue Home light; hold **Home + B**
+while the controller is off to switch), not in Android mode (yellow). Restart the game after changing the controller
+or its mode - it is given its vibration devices when it starts, so a switch in a running session does nothing.
+`adb logcat -s TotkFeedback` names the source, for example `rumble: Wireless Controller (2 motors)`.
+
 **The menu says "The game stopped".** The graphics driver lost the GPU or the game hit a fatal error. Your saves are
 kept; progress since the last save is lost. The details are in `totk.log`; please include it in a bug report.
 
