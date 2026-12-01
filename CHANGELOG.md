@@ -5,6 +5,13 @@ the game version it runs is shown separately. versionCode = major × 10000 + min
 
 ## Unreleased
 
+### Controls
+- Keep ZR/ZL down while an analog trigger is held part-way: the button still presses at half travel but releases
+  only under a quarter (`runtime/trigger_latch.h`), so a long-travel trigger (GameSir G8+: a bow fired while the
+  trigger was still held) can no longer drop and re-press the button, which the game reads as the arrow leaving a
+  drawn bow. The digital trigger key and the analog axis are one button; `TOTK_INPUT_LOG=1` logs each change with
+  the axis level and key state behind it.
+
 ### Menu
 - Recognise the OPPO Pad Mini's `SM8845P` (Adreno 829) as Snapdragon 8 Gen 5 class and default it to Balanced;
   `SM8845` shares the profile. Cover the 2520x1680 3:2 panel in the guest-presentation destination test.

@@ -64,6 +64,7 @@
 #include "adreno_gmem.h"
 #include "android_exit_notice_jni.h"
 #include "overlay_chord.h"
+#include "trigger_latch.h"
 int totk_host_main(int argc, char **argv);
 #include "android_pause.h"
 static AndroidGamePause game_pause = ANDROID_GAME_PAUSE_INIT;
@@ -1821,8 +1822,12 @@ static int start_game(const ANativeActivity *a) {
    (BUTTON_A at the bottom = Switch B, right = A, left = Y, top = X), for Xbox-layout gamepads. */
 enum { SW_A = 0, SW_B, SW_X, SW_Y, SW_LS, SW_RS, SW_L, SW_R, SW_ZL, SW_ZR, SW_PLUS, SW_MINUS, SW_LEFT, SW_UP, SW_RIGHT, SW_DOWN };
 static pthread_mutex_t g_pad_mu = PTHREAD_MUTEX_INITIALIZER;
-static uint64_t g_keys, g_hat, g_trig, g_edges;   /* buttons from key events, from the hat axes, from trigger axes; presses since the last read */
+static uint64_t g_keys, g_hat, g_trig, g_edges;   /* buttons from key events, from the hat axes, from the triggers; presses since the last read */
 static int32_t g_axes[4];
+/* ZL and ZR are one button per trigger made of its digital key and its analog axis (trigger_latch.h): a release needs
+   the axis back under the release level, so a long-travel trigger held part-way cannot fire the bow. */
+static trigger_latch g_trigger[2];
+static float g_trigger_axis[2];   /* each trigger's last axis level, the one a key-only event resolves against */
 static int g_pad_seen;
 static overlay_chord g_chord;   /* Minus + R live overlay shortcut (overlay_chord.h); under g_pad_mu */
 static uint64_t mono_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec; }
@@ -1862,8 +1867,28 @@ static int32_t stick(float v) {   /* gamepad.m stick_axis: 12 % dead zone, resca
     int32_t r = (int32_t)((m - dz) / (1 - dz) * 32767.0f);
     return v < 0 ? -r : r;
 }
-/* TOTK_INPUT_LOG (runtime/input.c's input diagnostics) also traces each Minus/R decision of the overlay shortcut. */
-static int chord_log(void) { static int on = -1; if (on < 0) on = getenv("TOTK_INPUT_LOG") != NULL; return on; }
+/* TOTK_INPUT_LOG (runtime/input.c's input diagnostics) also traces each Minus/R decision of the overlay shortcut and
+   every ZL/ZR change with the levels behind it (a trigger that lets go by itself shows its axis and key here). */
+static int input_log_on(void) { static int on = -1; if (on < 0) on = getenv("TOTK_INPUT_LOG") != NULL; return on; }
+/* One trigger's Switch button from its analog level and its digital key (trigger_latch.h); under g_pad_mu. The press
+   edge is latched like a key's, so a press shorter than one read still reaches the game. */
+static void trigger_update_locked(int which) {
+    unsigned bit = (unsigned)(SW_ZL + which), was = (unsigned)((g_trig >> bit) & 1);
+    int key = (int)((g_keys >> bit) & 1);
+    int down = trigger_sample(&g_trigger[which], g_trigger_axis[which], key);
+    if (down && !was) g_edges |= 1ull << bit;
+    if (down) g_trig |= 1ull << bit; else g_trig &= ~(1ull << bit);
+    if ((unsigned)down != was && input_log_on())
+        fprintf(stderr, "[totk-input] trigger %s %s (axis %.2f, key %d)\n", which ? "ZR" : "ZL", down ? "down" : "up",
+                (double)g_trigger_axis[which], key);
+}
+/* Android cancels a button whose device went away (focus loss, the controller removed): that trigger is not held any
+   more, whatever its last axis level said, so the latch cannot outlive the pad that set it. */
+static void trigger_reset_locked(int which) {
+    unsigned bit = (unsigned)(SW_ZL + which), was = (unsigned)((g_trig >> bit) & 1);
+    g_trigger[which].down = 0; g_trigger_axis[which] = 0; g_trig &= ~(1ull << bit);
+    if (was && input_log_on()) fprintf(stderr, "[totk-input] trigger %s up (canceled: its device is gone)\n", which ? "ZR" : "ZL");
+}
 static void chord_trace(unsigned button, unsigned action, unsigned r, unsigned state) {
     static const char *const actions[] = {"release", "press", "repeat", "cancel"};
     static const char *const states[] = {"idle", "held back", "delivered", "tap replay", "chord"};
@@ -1895,10 +1920,15 @@ static int handle_input(AInputEvent *ev) {
         unsigned r = overlay_chord_key(&g_chord, button, action, (uint64_t)AKeyEvent_getEventTime(ev));
         chord_minus_locked(r);
         if (r & OVERLAY_CHORD_PASS) pad_key_locked(bit, act == AKEY_EVENT_ACTION_DOWN);
+        /* The key is half of that trigger's button; a cancel means the half holding it is gone. */
+        if (bit == SW_ZL || bit == SW_ZR) {
+            if (action == OVERLAY_CHORD_CANCEL) trigger_reset_locked(bit - SW_ZL);
+            else trigger_update_locked(bit - SW_ZL);
+        }
         g_pad_seen = 1;
         unsigned state = g_chord.minus;
         pthread_mutex_unlock(&g_pad_mu);
-        if (button != OVERLAY_CHORD_OTHER && chord_log()) chord_trace(button, action, r, state);
+        if (button != OVERLAY_CHORD_OTHER && input_log_on()) chord_trace(button, action, r, state);
         if (r & OVERLAY_CHORD_CYCLE) {
             static const char *const names[] = {"off", "fps", "full"};
             int mode = vk_overlay_cycle();
@@ -1915,10 +1945,11 @@ static int handle_input(AInputEvent *ev) {
         float br = AMotionEvent_getAxisValue(ev, AMOTION_EVENT_AXIS_BRAKE, 0), gas = AMotionEvent_getAxisValue(ev, AMOTION_EVENT_AXIS_GAS, 0);
         if (br > lt) lt = br; if (gas > rt) rt = gas;
         uint64_t hat = (hx < -0.5f ? 1ull << SW_LEFT : 0) | (hx > 0.5f ? 1ull << SW_RIGHT : 0) | (hy < -0.5f ? 1ull << SW_UP : 0) | (hy > 0.5f ? 1ull << SW_DOWN : 0);
-        uint64_t trig = (lt > 0.5f ? 1ull << SW_ZL : 0) | (rt > 0.5f ? 1ull << SW_ZR : 0);
         pthread_mutex_lock(&g_pad_mu);
-        g_edges |= (hat & ~g_hat) | (trig & ~g_trig);
-        g_hat = hat; g_trig = trig;
+        g_edges |= hat & ~g_hat;
+        g_hat = hat;
+        g_trigger_axis[0] = lt; g_trigger_axis[1] = rt;
+        trigger_update_locked(0); trigger_update_locked(1);
         g_axes[0] = stick(lx); g_axes[1] = -stick(ly); g_axes[2] = stick(rx); g_axes[3] = -stick(ry);   /* Android: down is +y; Switch: up is + */
         g_pad_seen = 1;
         pthread_mutex_unlock(&g_pad_mu);
@@ -1930,13 +1961,14 @@ void runtime_gamepad_start(void) {}
 void runtime_gamepad_clear(void) {
     pthread_mutex_lock(&g_pad_mu);
     g_keys = g_hat = g_trig = g_edges = 0; memset(g_axes, 0, sizeof g_axes); memset(&g_chord, 0, sizeof g_chord);
+    memset(g_trigger, 0, sizeof g_trigger); g_trigger_axis[0] = g_trigger_axis[1] = 0;
     pthread_mutex_unlock(&g_pad_mu);
 }
 void runtime_gamepad_read(RuntimeGamepadState *out) {
     pthread_mutex_lock(&g_pad_mu);
     unsigned timed = overlay_chord_poll(&g_chord, mono_ns());   /* a lone Minus past its window, a replayed tap's end */
     chord_minus_locked(timed);
-    if (timed && chord_log())   /* rare (once per lone Minus); the diagnostic accepts printing under the pad lock */
+    if (timed && input_log_on())   /* rare (once per lone Minus); the diagnostic accepts printing under the pad lock */
         fprintf(stderr, "[chord] pad read: %s\n", timed & OVERLAY_CHORD_MINUS_DOWN ? "deliver late: 150 ms passed without R" : "tap replay ends (minus released)");
     out->buttons = g_keys | g_hat | g_trig | g_edges; g_edges = 0;   /* a press shorter than one read still reaches the game */
     out->lx = g_axes[0]; out->ly = g_axes[1]; out->rx = g_axes[2]; out->ry = g_axes[3];

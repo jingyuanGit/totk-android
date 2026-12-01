@@ -467,6 +467,12 @@ shader. See [docs/shader-list.md](docs/shader-list.md).
 **Sound crackles.** Set *Controls & audio → Audio latency* to *Safe*. Missing dialogue or music: see
 [docs/audio-troubleshooting.md](docs/audio-troubleshooting.md).
 
+**The bow shoots before I let go of ZR, or a button repeats on its own.** A controller's own turbo/rapid-fire mode
+repeats the button, and the game reads each repeat as a release: on a GameSir G8+ it is set with **M** + the button,
+and holding **M** turns it off. Otherwise an analog trigger only lets go once it is back under a quarter of its
+travel, so a finger resting part-way keeps the button down. `TOTK_INPUT_LOG=1` in `totk.env` writes every ZL/ZR
+change, with the trigger's axis level and key state behind it, to `totk.log`.
+
 **The menu says "The game stopped".** The graphics driver lost the GPU or the game hit a fatal error. Your saves are
 kept; progress since the last save is lost. The details are in `totk.log`; please include it in a bug report.
 

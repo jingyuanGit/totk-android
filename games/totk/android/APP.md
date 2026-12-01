@@ -2584,6 +2584,15 @@ their Nintendo-style labels). For an Xbox-layout gamepad, `TOTK_FACE_BUTTONS=pos
 
 The Back key does nothing, so a stray press doesn't leave the game.
 
+**L2/R2 are analog triggers on most gamepads**, and ZL/ZR press at half travel as they always did. From there the
+button holds down to a quarter (`runtime/trigger_latch.h`), so every depth in between keeps it pressed and only a
+real release reaches the game as one: with a single 50 % threshold, a long-travel trigger (GameSir G8+, Xbox pads)
+held part-way let go and pressed again on its own noise, and the game reads that release as the arrow leaving a bow
+that is still drawn (2026-12 report, GameSir G8+). The digital trigger key and the analog axis are one button:
+either one holds it, so a key that lifts while the axis still reads the trigger held (a turbo repeat, a key bound to
+an earlier travel point) cannot release it either. `TOTK_INPUT_LOG=1` in `totk.env` logs each change with the levels
+behind it, for example `[totk-input] trigger ZR up (axis 0.21, key 0)`.
+
 **− then R** (within 150 ms) cycles the performance overlay off → FPS → full → off for the running session,
 at the configured corner, even when it started off; neither button reaches the game. − is held back for up to
 150 ms to tell the two apart: a lone − reaches the game that much later (a tap released sooner is replayed with its
